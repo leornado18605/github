@@ -1,0 +1,164 @@
+#include <iostream>
+#include <algorithm>
+#include <string>
+#include <vector>
+
+using namespace std;
+
+struct Tham {
+    string tenHang;
+    int dienTich;
+    int gia;
+    string mauSac;
+};
+
+// Hàm phân hoạch (partition) cho QuickSort
+int phanHoach(Tham d[], int low, int high) {
+    int pivot = d[high].gia; // Chọn phần tử cuối làm pivot
+    int i = low - 1; // Vị trí của phần tử nhỏ hơn pivot
+
+    for (int j = low; j < high; j++) {
+        if (d[j].gia < pivot) {
+            i++;
+            swap(d[i], d[j]);
+        }
+    }
+    swap(d[i + 1], d[high]);
+    return i + 1;
+}
+
+// Hàm sắp xếp nhanh (QuickSort)
+void sapXepNhanh(Tham d[], int low, int high) {
+    if (low < high) {
+        int pi = phanHoach(d, low, high);
+
+        sapXepNhanh(d, low, pi - 1);
+        sapXepNhanh(d, pi + 1, high);
+    }
+}
+
+// Thuật toán A (tham lam)
+void thuatToanA(Tham d[], int n, int m) {
+    // Sắp xếp thảm theo giá tăng dần bằng QuickSort
+    sapXepNhanh(d, 0, n - 1);
+
+    vector<Tham> thamMua;
+    int tongTien = 0;
+    int tongDienTich = 0;
+
+    for (int i = 0; i < n; i++) {
+        if (tongTien + d[i].gia <= m) {
+            thamMua.push_back(d[i]);
+            tongTien += d[i].gia;
+            tongDienTich += d[i].dienTich;
+        }
+    }
+
+    // Hiển thị kết quả
+    if (thamMua.empty()) {
+        cout << "Khong the mua duoc tam tham nao voi so tien " << m << " VND" << endl;
+    } else {
+        cout << "Co the mua duoc toi da " << thamMua.size() << " tam tham voi " << m << " VND:" << endl;
+        for (size_t i = 0; i < thamMua.size(); ++i) {
+            cout << "- " << thamMua[i].tenHang << ", Dien tich: " << thamMua[i].dienTich
+                 << "m2, Gia: " << thamMua[i].gia << " VND, Mau: " << thamMua[i].mauSac << endl;
+        }
+        cout << "Tong dien tich: " << tongDienTich << "m2" << endl;
+    }
+}
+
+// Thuật toán B (quy hoạch động)
+void thuatToanB(Tham d[], int n, int s) {
+    // KHỞI TẠO BẢNG QUY HOẠCH ĐỘNG
+    // dp[i][j] lưu tổng giá trị lớn nhất khi xét i tấm thảm đầu tiên với tổng diện tích không vượt quá j
+    int dp[n+1][s+1];
+
+    // mảng chon[i][j] để đánh dấu tấm thảm thứ i có được chọn khi diện tích là j hay không
+    bool chon[n+1][s+1] = {false};
+
+    // XÂY DỰNG BẢNG DP THEO NGUYÊN TẮC BÀI TOÁN CÁI TÚI
+    for (int i = 0; i <= n; i++) {         // Duyệt qua từng tấm thảm
+        for (int j = 0; j <= s; j++) {     // Duyệt qua từng mức diện tích từ 0 đến s
+            if (i == 0 || j == 0) {
+                // Trường hợp cơ sở: không có thảm nào hoặc diện tích = 0
+                dp[i][j] = 0;
+            } else if (d[i-1].dienTich <= j) {
+                // Nếu có thể chọn tấm thảm thứ i
+                if (d[i-1].gia + dp[i-1][j-d[i-1].dienTich] > dp[i-1][j]) {
+                    // Chọn tấm thảm này nếu mang lại giá trị lớn hơn
+                    dp[i][j] = d[i-1].gia + dp[i-1][j-d[i-1].dienTich];
+                    chon[i][j] = true;  // Đánh dấu đã chọn
+                } else {
+                    // Không chọn tấm thảm này
+                    dp[i][j] = dp[i-1][j];
+                }
+            } else {
+                // Không đủ diện tích để chọn tấm thảm này
+                dp[i][j] = dp[i-1][j];
+            }
+        }
+    }
+
+    // TRUY VẾT KẾT QUẢ TỪ BẢNG DP
+    vector<Tham> thamMua;  // Danh sách các tấm thảm được chọn
+    int i = n, j = s;      // Bắt đầu từ ô cuối cùng của bảng DP
+    int demXanh = 0;       // Đếm số thảm màu xanh
+
+    while (i > 0 && j > 0) {
+        if (chon[i][j]) {
+            // Nếu tấm thảm này được chọn
+            thamMua.push_back(d[i-1]);
+
+            // Kiểm tra và đếm thảm màu xanh
+            if (d[i-1].mauSac == "xanh") {
+                demXanh++;
+            }
+
+            // Giảm diện tích còn lại
+            j -= d[i-1].dienTich;
+        }
+        i--;  // Xét tấm thảm trước đó
+    }
+
+    // HIỂN THỊ KẾT QUẢ THEO YÊU CẦU ĐỀ BÀI
+    if (thamMua.empty()) {
+        cout << "Khong the chon duoc tam tham nao voi tong dien tich toi da " << s << "m2" << endl;
+    } else {
+        // Hiển thị số lượng tấm thảm
+        cout << "Co the mua duoc " << thamMua.size() << " tam tham voi tong gia tri lon nhat la "
+             << dp[n][s] << " VND, tong dien tich " << s << "m2:" << endl;
+
+        // Hiển thị thông tin đầy đủ về các tấm thảm được chọn
+        for (const auto& tham : thamMua) {
+            cout << "- " << tham.tenHang << ", Dien tich: " << tham.dienTich
+                 << "m2, Gia: " << tham.gia << " VND, Mau: " << tham.mauSac << endl;
+        }
+
+        // Hiển thị số lượng thảm màu xanh
+        cout << "So tham mau xanh: " << demXanh << endl;
+    }
+}
+
+int main() {
+    // Khởi tạo dữ liệu
+    const int n = 6;
+    Tham d[n] = {
+        {"IKEA", 5, 1000000, "do"},
+        {"VietFloor", 3, 800000, "xanh"},
+        {"Homedecor", 4, 1200000, "vang"},
+        {"NhatMinh", 6, 1500000, "xanh"},
+        {"Bamboo", 2, 500000, "trang"},
+        {"Lotus", 3, 900000, "xanh"}
+    };
+
+    int m = 3000000; // Số tiền cho thuật toán A
+    int s = 10;      // Tổng diện tích tối đa cho thuật toán B
+
+    cout << "=== THUAT TOAN A (THAM LAM) ===" << endl;
+    thuatToanA(d, n, m);
+
+    cout << "\n=== THUAT TOAN B (QUY HOACH DONG) ===" << endl;
+    thuatToanB(d, n, s);
+
+    return 0;
+}
